@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>HeroDonut Trading</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  background:#0b0b0b;
+  color:white;
+  font-family:Arial;
+  margin:0;
+  padding:20px;
+}
+
+.container {
+  max-width:900px;
+  margin:auto;
+}
+
+h1 {
+  text-align:center;
+  font-size:40px;
+  margin-bottom:20px;
+}
+
+.card {
+  background:#151515;
+  padding:15px;
+  border-radius:10px;
+  margin-bottom:15px;
+}
+
+input, select, button {
+  padding:10px;
+  margin:5px;
+  border-radius:6px;
+  border:none;
+}
+
+button {
+  background:#2d6cdf;
+  color:white;
+  cursor:pointer;
+}
+
+.stats {
+  display:flex;
+  justify-content:space-between;
+}
+
+.stat {
+  background:#222;
+  padding:10px;
+  border-radius:8px;
+  flex:1;
+  margin:5px;
+  text-align:center;
+}
+
+canvas {
+  background:#111;
+  border-radius:10px;
+  padding:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>HeroDonut</h1>
+
+<div class="card">
+  <input id="itemName" placeholder="Item name">
+  <input id="itemPrice" type="number" placeholder="Price">
+
+  <!-- NEU: Datum + Uhrzeit -->
+  <input id="itemTime" type="datetime-local">
+
+  <button onclick="addItem()">Add</button>
+</div>
+
+<div class="card">
+  <label>Select Item:</label>
+  <select id="itemSelect" onchange="updateUI()"></select>
+</div>
+
+<div class="card stats">
+  <div class="stat">Current<br><span id="current">-</span></div>
+  <div class="stat">Min<br><span id="min">-</span></div>
+  <div class="stat">Max<br><span id="max">-</span></div>
+  <div class="stat">Avg<br><span id="avg">-</span></div>
+  <div class="stat">Change<br><span id="change">-</span></div>
+</div>
+
+<div class="card">
+  <canvas id="chart"></canvas>
+</div>
+
+</div>
+
+<script>
+
+let data = JSON.parse(localStorage.getItem("data")) || {};
+let chart;
+
+function save(){
+  localStorage.setItem("data", JSON.stringify(data));
+}
+
+function addItem(){
+  let name = document.getElementById("itemName").value;
+  let price = parseFloat(document.getElementById("itemPrice").value);
+  let time = document.getElementById("itemTime").value;
+
+  if(!name || isNaN(price)) return;
+
+  // wenn kein Datum gesetzt → jetzt nehmen
+  if(!time){
+    let now = new Date();
+    time = now.toISOString().slice(0,16);
+  }
+
+  if(!data[name]){
+    data[name] = [];
+  }
+
+  data[name].push({
+    price: price,
+    time: time
+  });
+
+  save();
+  updateDropdown();
+
+  document.getElementById("itemName").value = "";
+  document.getElementById("itemPrice").value = "";
+  document.getElementById("itemTime").value = "";
+}
+
+function updateDropdown(){
+  let select = document.getElementById("itemSelect");
+  select.innerHTML = "";
+
+  Object.keys(data).forEach(item=>{
+    let opt = document.createElement("option");
+    opt.value = item;
+    opt.innerText = item;
+    select.appendChild(opt);
+  });
+
+  updateUI();
+}
+
+function updateUI(){
+  let item = document.getElementById("itemSelect").value;
+  if(!item || !data[item]) return;
+
+  let prices = data[item].map(p=>p.price);
+
+  let current = prices[prices.length-1];
+  let min = Math.min(...prices);
+  let max = Math.max(...prices);
+  let avg = prices.reduce((a,b)=>a+b,0)/prices.length;
+  let change = ((current - prices[0]) / prices[0]) * 100;
+
+  document.getElementById("current").innerText = current;
+  document.getElementById("min").innerText = min;
+  document.getElementById("max").innerText = max;
+  document.getElementById("avg").innerText = avg.toFixed(2);
+  document.getElementById("change").innerText = change.toFixed(2) + "%";
+
+  drawChart(item);
+}
+
+function drawChart(item){
+  let ctx = document.getElementById("chart").getContext("2d");
+
+  let labels = data[item].map(p => p.time);
+  let prices = data[item].map(p => p.price);
+
+  if(chart) chart.destroy();
+
+  chart = new Chart(ctx,{
+    type:"line",
+    data:{
+      labels:labels,
+      datasets:[{
+        label:item,
+        data:prices,
+        borderColor:"#2d6cdf",
+        fill:false
+      }]
+    }
+  });
+}
+
+updateDropdown();
+
+</script>
+
+</body>
+</html>
